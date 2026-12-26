@@ -1,0 +1,76 @@
+{
+  "id": "wf-fragile-demo",
+  "name": "Demo Fragile Webhook Pipeline",
+  "active": false,
+  "settings": {},
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Inbound Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [100, 200],
+      "parameters": {
+        "path": "orders-hook",
+        "authentication": "none"
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Transform Script",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [320, 200],
+      "parameters": {
+        "jsCode": "const out = eval($input.first().json.expr);\nreturn [{ json: { out } }];"
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Post To Downstream",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [540, 200],
+      "retryOnFail": false,
+      "parameters": {
+        "url": "https://api.example.invalid/orders",
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Basic demo-static-literal-value" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Insert Order SQL",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [760, 200],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO orders (code) VALUES ('{{ $json.order_code }}');"
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Orphan Cleanup Node",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [540, 420],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Inbound Webhook": {
+      "main": [[{ "node": "Transform Script", "type": "main", "index": 0 }]]
+    },
+    "Transform Script": {
+      "main": [[{ "node": "Post To Downstream", "type": "main", "index": 0 }]]
+    },
+    "Post To Downstream": {
+      "main": [[{ "node": "Insert Order SQL", "type": "main", "index": 0 }]]
+    }
+  }
+}

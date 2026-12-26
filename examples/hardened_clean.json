@@ -1,0 +1,77 @@
+{
+  "id": "wf-hardened-demo",
+  "name": "Demo Hardened Webhook Pipeline",
+  "active": false,
+  "settings": {
+    "errorWorkflow": "wf-global-dlq-handler"
+  },
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Signed Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [100, 200],
+      "credentials": {
+        "httpHeaderAuth": { "id": "cred-1", "name": "Webhook Header Secret" }
+      },
+      "parameters": {
+        "path": "orders-signed",
+        "authentication": "headerAuth"
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Validate Order Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [320, 200],
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nif (!item.order_id) throw new Error('missing order_id');\nreturn [{ json: { order_id: String(item.order_id) } }];"
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Send With Retry And Timeout",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [540, 200],
+      "retryOnFail": true,
+      "credentials": {
+        "httpHeaderAuth": { "id": "cred-2", "name": "Downstream API Key" }
+      },
+      "parameters": {
+        "url": "https://api.example.invalid/orders",
+        "authentication": "predefinedCredentialType",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Insert Parameterized SQL",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [760, 200],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO orders (code) VALUES ($1);",
+        "options": {
+          "queryReplacement": "={{ [$json.order_id] }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Signed Webhook Trigger": {
+      "main": [[{ "node": "Validate Order Payload", "type": "main", "index": 0 }]]
+    },
+    "Validate Order Payload": {
+      "main": [[{ "node": "Send With Retry And Timeout", "type": "main", "index": 0 }]]
+    },
+    "Send With Retry And Timeout": {
+      "main": [[{ "node": "Insert Parameterized SQL", "type": "main", "index": 0 }]]
+    }
+  }
+}

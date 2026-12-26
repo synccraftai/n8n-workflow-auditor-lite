@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "n8n-workflow-auditor-lite"
+version = "0.1.0"
+description = "Lightweight pure-stdlib static security and reliability auditor for exported n8n workflow JSON files."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "SyncCraftAI", email = "hello@synccraftai.xyz" }]
+keywords = ["n8n", "workflow", "static-analysis", "security", "ci", "reliability"]
+
+[project.scripts]
+n8n-audit-lite = "n8n_auditor_lite.cli:main"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
